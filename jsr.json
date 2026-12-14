@@ -1,0 +1,16 @@
+{
+  "name": "@abbaspour/poppy-rs",
+  "version": "0.1.0",
+  "license": "MIT",
+  "exports": {
+    ".": "./src/index.ts",
+    "./hono": "./src/hono.ts",
+    "./cloudflare": "./src/adapters/cloudflare.ts",
+    "./wba": "./src/wba/index.ts",
+    "./testing": "./src/testing/index.ts"
+  },
+  "publish": {
+    "include": ["LICENSE", "README.md", "src/**/*.ts"],
+    "exclude": ["src/**/*.test.ts"]
+  }
+}

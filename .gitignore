@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.idea/
+.claude/
+*.log
+docs/*
+package-lock.json
