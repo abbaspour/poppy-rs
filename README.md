@@ -28,24 +28,34 @@ deno add jsr:@abbaspour/poppy-rs     # Deno
 ```ts
 import { Hono } from 'hono'
 import { createAgentResolver } from '@abbaspour/poppy-rs'
-import { type PoppyVariables, poppy, requirePoppySession, requireSignedIn } from '@abbaspour/poppy-rs/hono'
+import {
+  type PoppyVariables,
+  poppy,
+  requirePoppySession,
+  requireSignedIn,
+} from '@abbaspour/poppy-rs/hono'
 
 type AppEnv = { Bindings: { AUTH_ISSUER: string; ORIGIN: string }; Variables: PoppyVariables }
 
-const agents = createAgentResolver()   // module scope: one cache per isolate or process
+const agents = createAgentResolver() // module scope: one cache per isolate or process
 const app = new Hono<AppEnv>()
 
-app.use('/api/*', poppy<AppEnv>((c) => ({
-  audience: c.env.AUTH_ISSUER,         // the Company identifier (§3.2), compared exactly
-  agents,
-  publicUrl: c.env.ORIGIN,             // htu is compared with this origin, not the Host header
-  policy: { block: ['https://spam.example/agent.json'] },
-})))
-app.use('/api/*', jwtMiddleware())     // yours: validates the bearer token
+app.use(
+  '/api/*',
+  poppy<AppEnv>((c) => ({
+    audience: c.env.AUTH_ISSUER, // the Company identifier (§3.2), compared exactly
+    agents,
+    publicUrl: c.env.ORIGIN, // htu is compared with this origin, not the Host header
+    policy: { block: ['https://spam.example/agent.json'] },
+  })),
+)
+app.use('/api/*', jwtMiddleware()) // yours: validates the bearer token
 
-app.get('/api/products', (c) => c.json(list()))                        // anyone; c.var.poppy may be null
+app.get('/api/products', (c) => c.json(list())) // anyone; c.var.poppy may be null
 app.post('/api/cart', requirePoppySession(), (c) => addToCart(c.var.poppy!))
-app.get('/api/orders', requireSignedIn({ challenge: 'Bearer scope="orders:read"' }), (c) => orders(c))
+app.get('/api/orders', requireSignedIn({ challenge: 'Bearer scope="orders:read"' }), (c) =>
+  orders(c),
+)
 ```
 
 A request without `Poppy-Session` passes through with `c.var.poppy = null`. A request whose header fails a check gets HTTP 400 with `{"error":"invalid_session" | "session_ended" | "version_unsupported", "error_description": …}` and `cache-control: no-store`, as §7 says. It never gets `WWW-Authenticate`, so OAuth clients keep their token. Use `onError` to change the response. One example is answering 503 when `error.transient` says the agent's server was down.
@@ -59,8 +69,10 @@ const agents = createAgentResolver()
 
 const result = await verifyPoppyRequest(request, { audience: 'https://auth.shop.example/', agents })
 switch (result.state) {
-  case 'absent':   /* an ordinary request */ break
-  case 'rejected': return errorResponse(result.error)
+  case 'absent':
+    /* an ordinary request */ break
+  case 'rejected':
+    return errorResponse(result.error)
   case 'verified': {
     const { clientId, userId, sessionId, agentId, mode, agent, delegation } = result.session
     // mode: 'signed-out' | 'signed-in'
@@ -72,34 +84,34 @@ switch (result.state) {
 
 ## Options
 
-| Option | Default | |
-|---|---|---|
-| `audience` | required | Company identifier(s) `aud` must equal |
-| `agents` | required | from `createAgentResolver()` |
-| `mode` | `'verify'` | or `'decode'` |
-| `publicUrl` | `request.url` | origin (optionally with a stripped path prefix), or a function |
-| `iatWindow` / `clockTolerance` | `60` / `30` s | `iat` may be up to 90 s old and 30 s in the future |
-| `versions` | `['1.0']` | versions served; any compatible `Poppy-Version` is accepted |
-| `policy.block` | none | `client_id` list or `(clientId) => boolean`; checked first, unverified |
-| `policy.allow` | accept all | list or `(agent) => boolean`; gets verified metadata and the operator result |
-| `accessToken.clientIdOf` | JWT `client_id ?? azp` | return the token's client, or `null` to skip the comparison |
-| `replay` | off | `(key, ttl) => Promise<boolean>`, true for a replay |
-| `sessions` | off | `(session) => Promise<{ ended?, agentId? } \| null>` |
-| `webBotAuth` | off | see below |
+| Option                         | Default                |                                                                              |
+| ------------------------------ | ---------------------- | ---------------------------------------------------------------------------- |
+| `audience`                     | required               | Company identifier(s) `aud` must equal                                       |
+| `agents`                       | required               | from `createAgentResolver()`                                                 |
+| `mode`                         | `'verify'`             | or `'decode'`                                                                |
+| `publicUrl`                    | `request.url`          | origin (optionally with a stripped path prefix), or a function               |
+| `iatWindow` / `clockTolerance` | `60` / `30` s          | `iat` may be up to 90 s old and 30 s in the future                           |
+| `versions`                     | `['1.0']`              | versions served; any compatible `Poppy-Version` is accepted                  |
+| `policy.block`                 | none                   | `client_id` list or `(clientId) => boolean`; checked first, unverified       |
+| `policy.allow`                 | accept all             | list or `(agent) => boolean`; gets verified metadata and the operator result |
+| `accessToken.clientIdOf`       | JWT `client_id ?? azp` | return the token's client, or `null` to skip the comparison                  |
+| `replay`                       | off                    | `(key, ttl) => Promise<boolean>`, true for a replay                          |
+| `sessions`                     | off                    | `(session) => Promise<{ ended?, agentId? } \| null>`                         |
+| `webBotAuth`                   | off                    | see below                                                                    |
 
 ### The resolver
 
 ```ts
 createAgentResolver({
-  timeoutDuration: 5_000,                     // ms
-  cooldownDuration: 30_000,                   // between refetches for an unknown kid; failures count
+  timeoutDuration: 5_000, // ms
+  cooldownDuration: 30_000, // between refetches for an unknown kid; failures count
   cacheMaxAge: { min: 60_000, max: 3_600_000, default: 300_000 },
-  staleIfError: 86_400_000,                   // only after network, timeout, 5xx or 429
+  staleIfError: 86_400_000, // only after network, timeout, 5xx or 429
   maxResponseSize: 102_400,
-  delegationCacheSize: 1000,                  // verified delegations, by SHA-256 of the delegation
-  allowInsecure: false,                       // dev: http://localhost
-  [customFetch]: fetchImpl,                   // tests, proxies, address checks
-  [agentCache]: store,                        // shared copies: KV, Redis…
+  delegationCacheSize: 1000, // verified delegations, by SHA-256 of the delegation
+  allowInsecure: false, // dev: http://localhost
+  [customFetch]: fetchImpl, // tests, proxies, address checks
+  [agentCache]: store, // shared copies: KV, Redis…
 })
 ```
 
@@ -122,11 +134,16 @@ The signature must have `tag="web-bot-auth"`, `created`, `expires` and a `keyid`
 
 ```ts
 import { createAgentResolver, customFetch } from '@abbaspour/poppy-rs'
-import { createTestAgent, delegate, fakeAccessToken, poppyRequest } from '@abbaspour/poppy-rs/testing'
+import {
+  createTestAgent,
+  delegate,
+  fakeAccessToken,
+  poppyRequest,
+} from '@abbaspour/poppy-rs/testing'
 
-const agent = await createTestAgent()                        // CIMD + jwks_uri, served by agent.fetch
+const agent = await createTestAgent() // CIMD + jwks_uri, served by agent.fetch
 const agents = createAgentResolver({ [customFetch]: agent.fetch })
-const key = await delegate(agent)                             // or delegate(agent, { exp: past })
+const key = await delegate(agent) // or delegate(agent, { exp: past })
 const req = await poppyRequest(key, {
   method: 'GET',
   url: 'https://shop.example/api/orders',

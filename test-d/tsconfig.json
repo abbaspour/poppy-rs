@@ -3,15 +3,8 @@
   "compilerOptions": {
     "isolatedDeclarations": false,
     "declaration": false,
-    "types": [
-      "@cloudflare/workers-types"
-    ],
-    "lib": [
-      "ES2023"
-    ]
+    "types": ["@cloudflare/workers-types"],
+    "lib": ["ES2023"]
   },
-  "include": [
-    "./*.ts",
-    "../test/*.ts"
-  ]
+  "include": ["./*.ts", "../test/*.ts"]
 }

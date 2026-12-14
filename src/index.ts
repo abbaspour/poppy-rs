@@ -21,12 +21,7 @@ export { errors }
 export { errorResponse, PoppyError } from './errors.js'
 export type { PoppyErrorCode, PoppyFailureReason, PoppyWireError } from './errors.js'
 
-export {
-  accessTokenOf,
-  publicUrlOf,
-  validateVerifyOptions,
-  verifyPoppyRequest,
-} from './verify.js'
+export { accessTokenOf, publicUrlOf, validateVerifyOptions, verifyPoppyRequest } from './verify.js'
 export type {
   AccessTokenOptions,
   DecodedPoppySession,
@@ -58,7 +53,13 @@ export type {
 } from './agent/resolver.js'
 
 export { byDomainSuffix, byOrigin } from './agent/policy.js'
-export type { AgentList, AgentPolicy, AllowCallback, BlockCallback, VerifiedAgent } from './agent/policy.js'
+export type {
+  AgentList,
+  AgentPolicy,
+  AllowCallback,
+  BlockCallback,
+  VerifiedAgent,
+} from './agent/policy.js'
 
 export { assertFetchableUrl, isSameDomain } from './agent/url-guard.js'
 export type { UrlGuardOptions } from './agent/url-guard.js'

@@ -39,7 +39,9 @@ export function kvAgentCache(kv: KVNamespaceLike, options?: { prefix?: string })
   return {
     get: (key) => kv.get(`${prefix}${key}`, 'json'),
     put: (key: string, entry: AgentCacheEntry, ttlSeconds: number) =>
-      kv.put(`${prefix}${key}`, JSON.stringify(entry), { expirationTtl: Math.max(MIN_TTL, Math.ceil(ttlSeconds)) }),
+      kv.put(`${prefix}${key}`, JSON.stringify(entry), {
+        expirationTtl: Math.max(MIN_TTL, Math.ceil(ttlSeconds)),
+      }),
   }
 }
 

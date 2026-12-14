@@ -6,11 +6,7 @@
 
 /** HTTP Message Signature algorithms (RFC 9421 §3.3) this library verifies. */
 export type HttpSigAlgorithm =
-  | 'ed25519'
-  | 'ecdsa-p256-sha256'
-  | 'ecdsa-p384-sha384'
-  | 'rsa-pss-sha512'
-  | 'rsa-v1_5-sha256'
+  'ed25519' | 'ecdsa-p256-sha256' | 'ecdsa-p384-sha384' | 'rsa-pss-sha512' | 'rsa-v1_5-sha256'
 
 /** Why no operator signature verified. */
 export type OperatorFailure =

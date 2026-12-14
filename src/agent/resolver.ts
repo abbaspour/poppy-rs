@@ -260,9 +260,13 @@ export function createAgentResolver(options: AgentResolverOptions = {}): AgentRe
     max: validateMillis('cacheMaxAge.max', options.cacheMaxAge?.max ?? 3_600_000),
     default: validateMillis('cacheMaxAge.default', options.cacheMaxAge?.default ?? 300_000),
   }
-  if (bounds.min > bounds.max) throw new TypeError('"cacheMaxAge.min" must not exceed "cacheMaxAge.max"')
+  if (bounds.min > bounds.max)
+    throw new TypeError('"cacheMaxAge.min" must not exceed "cacheMaxAge.max"')
   const maxEntries = validateMillis('maxEntries', options.maxEntries ?? 1000)
-  const delegationCacheSize = validateMillis('delegationCacheSize', options.delegationCacheSize ?? 1000)
+  const delegationCacheSize = validateMillis(
+    'delegationCacheSize',
+    options.delegationCacheSize ?? 1000,
+  )
   const allowInsecure = options.allowInsecure === true
   const store = options[agentCache]
   const fetchImpl = options[customFetch]
@@ -299,12 +303,18 @@ export function createAgentResolver(options: AgentResolverOptions = {}): AgentRe
       })
     } catch (err) {
       const why = err instanceof Error ? `${err.name}: ${err.message}` : String(err)
-      throw new AgentMetadataError(`GET ${url.href} failed (${why})`, { transient: true, cause: err })
+      throw new AgentMetadataError(`GET ${url.href} failed (${why})`, {
+        transient: true,
+        cause: err,
+      })
     }
     if (res.status !== 200) {
       await res.body?.cancel().catch(() => undefined)
       const transient = res.status >= 500 || res.status === 429
-      const what = res.status >= 300 && res.status < 400 ? 'redirected, and redirects are refused' : `returned HTTP ${res.status}`
+      const what =
+        res.status >= 300 && res.status < 400
+          ? 'redirected, and redirects are refused'
+          : `returned HTTP ${res.status}`
       throw new AgentMetadataError(`GET ${url.href} ${what}`, { transient, reason: 'invalid' })
     }
     let bytes: Uint8Array
@@ -312,13 +322,19 @@ export function createAgentResolver(options: AgentResolverOptions = {}): AgentRe
       bytes = await readLimited(res, maxSize, url.href)
     } catch (err) {
       if (err instanceof AgentMetadataError) throw err
-      throw new AgentMetadataError(`GET ${url.href} failed while reading`, { transient: true, cause: err })
+      throw new AgentMetadataError(`GET ${url.href} failed while reading`, {
+        transient: true,
+        cause: err,
+      })
     }
     try {
       const body: unknown = JSON.parse(new TextDecoder().decode(bytes))
       return { body, maxAge: freshFor(res.headers.get('cache-control'), bounds) }
     } catch (err) {
-      throw new AgentMetadataError(`GET ${url.href} didn't return JSON`, { cause: err, reason: 'invalid' })
+      throw new AgentMetadataError(`GET ${url.href} didn't return JSON`, {
+        cause: err,
+        reason: 'invalid',
+      })
     }
   }
 
@@ -341,11 +357,14 @@ export function createAgentResolver(options: AgentResolverOptions = {}): AgentRe
     // §4.1: jwks_uri MUST be an HTTPS URL on the same domain as client_id
     const jwksUrl = assertFetchableUrl(metadata.jwks_uri, { allowInsecure })
     if (!isSameDomain(jwksUrl, clientUrl)) {
-      throw new AgentMetadataError("jwks_uri isn't on the same domain as client_id", { reason: 'mismatch' })
+      throw new AgentMetadataError("jwks_uri isn't on the same domain as client_id", {
+        reason: 'mismatch',
+      })
     }
     const set = await getJson(jwksUrl)
     const keys = publicKeys(set.body)
-    if (!keys) throw new AgentMetadataError("jwks_uri didn't return a JWK Set", { reason: 'invalid' })
+    if (!keys)
+      throw new AgentMetadataError("jwks_uri didn't return a JWK Set", { reason: 'invalid' })
     return {
       kind: 'agent',
       url: clientId,
@@ -360,7 +379,8 @@ export function createAgentResolver(options: AgentResolverOptions = {}): AgentRe
     const parsed = assertFetchableUrl(url, { allowInsecure })
     const doc = await getJson(parsed)
     const keys = publicKeys(doc.body)
-    if (!keys) throw new AgentMetadataError("the key directory isn't a JWK Set", { reason: 'invalid' })
+    if (!keys)
+      throw new AgentMetadataError("the key directory isn't a JWK Set", { reason: 'invalid' })
     return { kind: 'directory', url, keys, fetchedAt: now, maxAge: doc.maxAge }
   }
 
@@ -370,7 +390,8 @@ export function createAgentResolver(options: AgentResolverOptions = {}): AgentRe
 
   async function load(kind: Kind, url: string): Promise<AgentCacheEntry> {
     const run = async () => {
-      const entry = kind === 'agent' ? await fetchAgent(url, Date.now()) : await fetchDirectory(url, Date.now())
+      const entry =
+        kind === 'agent' ? await fetchAgent(url, Date.now()) : await fetchDirectory(url, Date.now())
       memory.set(`${kind} ${url}`, entry)
       if (store) {
         const ttl = Math.max(60, Math.ceil(Math.max(entry.maxAge, staleIfError) / 1000))
@@ -400,9 +421,7 @@ export function createAgentResolver(options: AgentResolverOptions = {}): AgentRe
     let entry = memory.get(memKey)
     let source: Provenance['source'] = 'memory'
     if (store && mode !== 'reload' && (!entry || now - entry.fetchedAt >= entry.maxAge)) {
-      const stored = await store
-        .get(await storeKey(kind, url))
-        .catch(() => undefined)
+      const stored = await store.get(await storeKey(kind, url)).catch(() => undefined)
       if (isEntry(stored, kind, url) && (!entry || stored.fetchedAt > entry.fetchedAt)) {
         entry = stored
         source = 'store'
@@ -420,7 +439,10 @@ export function createAgentResolver(options: AgentResolverOptions = {}): AgentRe
     attempts.set(memKey, now)
     try {
       const fresh = await load(kind, url)
-      return { entry: fresh, provenance: { source: 'fetched', age: Math.max(0, Date.now() - fresh.fetchedAt) } }
+      return {
+        entry: fresh,
+        provenance: { source: 'fetched', age: Math.max(0, Date.now() - fresh.fetchedAt) },
+      }
     } catch (err) {
       if (err instanceof AgentMetadataError && err.transient && entry && age < staleIfError) {
         return { entry, provenance: { source: 'stale', age, reason: err.message } }
@@ -455,7 +477,9 @@ export function createAgentResolver(options: AgentResolverOptions = {}): AgentRe
         jwk = entry.keys.find((k) => k.kid === kid)
       }
       if (!jwk) {
-        throw new AgentMetadataError(`no key with kid "${kid}" in the agent's jwks_uri`, { reason: 'missing' })
+        throw new AgentMetadataError(`no key with kid "${kid}" in the agent's jwks_uri`, {
+          reason: 'missing',
+        })
       }
       return { agent: toAgent(entry, provenance), jwk }
     },

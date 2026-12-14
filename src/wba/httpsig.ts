@@ -50,12 +50,16 @@ export class ComponentError extends Error {
  * Parses `Signature-Input` and `Signature`. Throws {@link StructuredFieldError} when either doesn't
  * parse.
  */
-export function parseSignatureHeaders(signatureInput: string, signature: string): ParsedSignature[] {
+export function parseSignatureHeaders(
+  signatureInput: string,
+  signature: string,
+): ParsedSignature[] {
   const inputs = parseDictionary(signatureInput)
   const sigs = parseDictionary(signature)
   const out: ParsedSignature[] = []
   for (const [label, member] of inputs) {
-    if (member.kind !== 'inner') throw new StructuredFieldError(`Signature-Input member ${label} isn't an inner list`)
+    if (member.kind !== 'inner')
+      throw new StructuredFieldError(`Signature-Input member ${label} isn't an inner list`)
     const sig = sigs.get(label)
     out.push({
       label,
@@ -69,7 +73,8 @@ export function parseSignatureHeaders(signatureInput: string, signature: string)
 }
 
 function componentName(id: Item): string {
-  if (id.value.type !== 'string') throw new ComponentError('a component identifier must be a string')
+  if (id.value.type !== 'string')
+    throw new ComponentError('a component identifier must be a string')
   return id.value.value
 }
 
@@ -85,7 +90,8 @@ export function componentValue(id: Item, message: SignedMessage): string {
   const name = componentName(id)
   const params = new Set(id.params.keys())
   const allow = (...ok: string[]) => {
-    for (const p of params) if (!ok.includes(p)) throw new ComponentError(`${name};${p} is not supported`)
+    for (const p of params)
+      if (!ok.includes(p)) throw new ComponentError(`${name};${p} is not supported`)
   }
   const { url } = message
   switch (name) {
@@ -119,8 +125,10 @@ export function componentValue(id: Item, message: SignedMessage): string {
     case '@signature-params':
       throw new ComponentError('@signature-params must not be listed as a covered component')
     default: {
-      if (name.startsWith('@')) throw new ComponentError(`derived component ${name} is not supported`)
-      if (name !== name.toLowerCase()) throw new ComponentError('header field names must be lowercase')
+      if (name.startsWith('@'))
+        throw new ComponentError(`derived component ${name} is not supported`)
+      if (name !== name.toLowerCase())
+        throw new ComponentError('header field names must be lowercase')
       allow('key')
       const raw = message.headers.get(name)
       if (raw === null) throw new ComponentError(`the request has no ${name} header`)
@@ -141,7 +149,10 @@ export function componentValue(id: Item, message: SignedMessage): string {
 }
 
 /** Builds the signature base (RFC 9421 §2.5). Throws {@link ComponentError}. */
-export function signatureBase(sig: Pick<ParsedSignature, 'components' | 'input'>, message: SignedMessage): string {
+export function signatureBase(
+  sig: Pick<ParsedSignature, 'components' | 'input'>,
+  message: SignedMessage,
+): string {
   const seen = new Set<string>()
   const lines: string[] = []
   for (const id of sig.components) {
@@ -165,7 +176,13 @@ interface AlgorithmUse {
 }
 
 const ALGORITHMS: Record<HttpSigAlgorithm, AlgorithmUse> = {
-  ed25519: { import: { name: 'Ed25519' }, verify: { name: 'Ed25519' }, kty: 'OKP', crv: 'Ed25519', length: 64 },
+  ed25519: {
+    import: { name: 'Ed25519' },
+    verify: { name: 'Ed25519' },
+    kty: 'OKP',
+    crv: 'Ed25519',
+    length: 64,
+  },
   'ecdsa-p256-sha256': {
     import: { name: 'ECDSA', namedCurve: 'P-256' },
     verify: { name: 'ECDSA', hash: 'SHA-256' },
@@ -200,7 +217,8 @@ const ALGORITHMS: Record<HttpSigAlgorithm, AlgorithmUse> = {
 export function algorithmFor(jwk: JWK, alg: string | undefined): HttpSigAlgorithm | undefined {
   if (alg !== undefined) {
     const use = ALGORITHMS[alg as HttpSigAlgorithm]
-    if (!use || use.kty !== jwk.kty || (use.crv !== undefined && use.crv !== jwk.crv)) return undefined
+    if (!use || use.kty !== jwk.kty || (use.crv !== undefined && use.crv !== jwk.crv))
+      return undefined
     return alg as HttpSigAlgorithm
   }
   if (jwk.kty === 'OKP' && jwk.crv === 'Ed25519') return 'ed25519'
@@ -229,7 +247,8 @@ export async function verifyWithJwk(
   if (use.length !== undefined && signature.byteLength !== use.length) return false
   if (jwk.kty !== use.kty) return false
   const material: JsonWebKey = { kty: use.kty }
-  for (const k of ['crv', 'x', 'y', 'n', 'e'] as const) if (jwk[k] !== undefined) material[k] = jwk[k] as string
+  for (const k of ['crv', 'x', 'y', 'n', 'e'] as const)
+    if (jwk[k] !== undefined) material[k] = jwk[k] as string
   const key = await crypto.subtle.importKey('jwk', material, use.import, false, ['verify'])
   return crypto.subtle.verify(
     use.verify,

@@ -24,7 +24,12 @@ import { compactVerify, importJWK } from 'jose'
 import { type AgentPolicy, isAllowed, isBlocked, validatePolicy } from './agent/policy.js'
 import type { AgentResolver, ClientMetadata, Provenance } from './agent/resolver.js'
 import { internals } from './agent/internal.js'
-import { type DecodedSessionJwt, type SessionClaims, type SessionHeader, decodePoppySession } from './decode.js'
+import {
+  type DecodedSessionJwt,
+  type SessionClaims,
+  type SessionHeader,
+  decodePoppySession,
+} from './decode.js'
 import { type DelegationInfo, verifyDelegation } from './delegation.js'
 import {
   PoppyAccessTokenBindingFailed,
@@ -47,7 +52,11 @@ import {
   parsePoppyVersion,
 } from './version.js'
 import type { OperatorSignature } from './wba/types.js'
-import { type WebBotAuthOptions, validateWebBotAuthOptions, verifyWebBotAuth } from './wba/web-bot-auth.js'
+import {
+  type WebBotAuthOptions,
+  validateWebBotAuthOptions,
+  verifyWebBotAuth,
+} from './wba/web-bot-auth.js'
 
 /** How the access token is tied to the Session's agent (§5.3 step 3). */
 export interface AccessTokenOptions {
@@ -62,7 +71,10 @@ export interface AccessTokenOptions {
    * callback, for example one that uses token introspection (RFC 7662). When the default can't tell,
    * the request is refused.
    */
-  clientIdOf?: (token: string, request: Request) => string | null | undefined | Promise<string | null | undefined>
+  clientIdOf?: (
+    token: string,
+    request: Request,
+  ) => string | null | undefined | Promise<string | null | undefined>
 }
 
 /**
@@ -195,7 +207,10 @@ export function accessTokenOf(request: Request): string | undefined {
 }
 
 /** The public URL of a request, as {@link VerifyPoppyRequestOptions.publicUrl} describes. */
-export function publicUrlOf(request: Request, publicUrl: VerifyPoppyRequestOptions['publicUrl']): URL {
+export function publicUrlOf(
+  request: Request,
+  publicUrl: VerifyPoppyRequestOptions['publicUrl'],
+): URL {
   const actual = new URL(request.url)
   if (publicUrl === undefined) return actual
   if (typeof publicUrl === 'function') return new URL(publicUrl(request))
@@ -208,7 +223,9 @@ export function publicUrlOf(request: Request, publicUrl: VerifyPoppyRequestOptio
 function sameHtu(htu: string, target: URL): boolean {
   try {
     const a = new URL(htu)
-    return a.protocol === target.protocol && a.host === target.host && a.pathname === target.pathname
+    return (
+      a.protocol === target.protocol && a.host === target.host && a.pathname === target.pathname
+    )
   } catch {
     return false
   }
@@ -229,7 +246,10 @@ function servedVersions(versions: readonly string[]): PoppyVersion[] {
   if (!parsed) {
     parsed = versions.map((v) => {
       const p = parsePoppyVersion(v)
-      if (!p) throw new TypeError(`"versions" has an invalid version ${JSON.stringify(v)}; use major.minor`)
+      if (!p)
+        throw new TypeError(
+          `"versions" has an invalid version ${JSON.stringify(v)}; use major.minor`,
+        )
       return p
     })
     parsedVersions.set(versions, parsed)
@@ -244,26 +264,39 @@ const DEFAULT_VERSIONS: readonly string[] = Object.freeze(['1.0'])
  * call it yourself to fail at startup.
  */
 export function validateVerifyOptions(options: VerifyPoppyRequestOptions): void {
-  if (typeof options !== 'object' || options === null) throw new TypeError('options must be an object')
+  if (typeof options !== 'object' || options === null)
+    throw new TypeError('options must be an object')
   const mode = options.mode ?? 'verify'
-  if (mode !== 'verify' && mode !== 'decode') throw new TypeError('"mode" must be "verify" or "decode"')
+  if (mode !== 'verify' && mode !== 'decode')
+    throw new TypeError('"mode" must be "verify" or "decode"')
   if (mode === 'verify') {
     const aud = options.audience
-    const ok = typeof aud === 'string' ? aud !== '' : Array.isArray(aud) && aud.length > 0 && aud.every((a) => typeof a === 'string' && a !== '')
-    if (!ok) throw new TypeError('"audience" must be the Company identifier, a non-empty string or list')
+    const ok =
+      typeof aud === 'string'
+        ? aud !== ''
+        : Array.isArray(aud) &&
+          aud.length > 0 &&
+          aud.every((a) => typeof a === 'string' && a !== '')
+    if (!ok)
+      throw new TypeError('"audience" must be the Company identifier, a non-empty string or list')
     if (!options.agents || !internals.has(options.agents)) {
       throw new TypeError('"agents" must be a resolver from createAgentResolver()')
     }
   }
   if (options.iatWindow !== undefined) validateSeconds('iatWindow', options.iatWindow)
-  if (options.clockTolerance !== undefined) validateSeconds('clockTolerance', options.clockTolerance)
+  if (options.clockTolerance !== undefined)
+    validateSeconds('clockTolerance', options.clockTolerance)
   servedVersions(options.versions ?? DEFAULT_VERSIONS)
   validatePolicy(options.policy)
   validateWebBotAuthOptions(options.webBotAuth)
   for (const k of ['replay', 'sessions'] as const) {
-    if (options[k] !== undefined && typeof options[k] !== 'function') throw new TypeError(`"${k}" must be a function`)
+    if (options[k] !== undefined && typeof options[k] !== 'function')
+      throw new TypeError(`"${k}" must be a function`)
   }
-  if (options.accessToken?.clientIdOf !== undefined && typeof options.accessToken.clientIdOf !== 'function') {
+  if (
+    options.accessToken?.clientIdOf !== undefined &&
+    typeof options.accessToken.clientIdOf !== 'function'
+  ) {
     throw new TypeError('"accessToken.clientIdOf" must be a function')
   }
 }
@@ -287,7 +320,10 @@ async function verifySession(
   request: Request,
   jwt: string,
   options: VerifyPoppyRequestOptions,
-): Promise<{ state: 'verified'; session: VerifiedPoppySession } | { state: 'decoded'; session: DecodedPoppySession }> {
+): Promise<
+  | { state: 'verified'; session: VerifiedPoppySession }
+  | { state: 'decoded'; session: DecodedPoppySession }
+> {
   const decoded = decodePoppySession(jwt)
   const { claims, header } = decoded
   const version = parsePoppyVersion(request.headers.get('poppy-version'))
@@ -296,7 +332,11 @@ async function verifySession(
   if ((options.mode ?? 'verify') === 'decode') {
     return {
       state: 'decoded',
-      session: { ...base(decoded, request, accessToken), verified: false, ...(version ? { version } : {}) },
+      session: {
+        ...base(decoded, request, accessToken),
+        verified: false,
+        ...(version ? { version } : {}),
+      },
     }
   }
 
@@ -308,27 +348,45 @@ async function verifySession(
 
   // Refuse a blocked agent before fetching anything. `iss` isn't verified yet, which is fine for refusing.
   if (await isBlocked(options.policy, iss, request)) {
-    throw new PoppyAgentRefused('this Personal Agent is not accepted here', { reason: 'blocked', claim: 'iss' })
+    throw new PoppyAgentRefused('this Personal Agent is not accepted here', {
+      reason: 'blocked',
+      claim: 'iss',
+    })
   }
 
   // §5.2: a Session JWT without a delegation is rejected, including one signed directly with a jwks_uri key
   if (header.poppy_dlg === undefined) {
-    throw new PoppyDelegationInvalid('the Session JWT has no delegation in poppy_dlg', { reason: 'missing', claim: 'poppy_dlg' })
+    throw new PoppyDelegationInvalid('the Session JWT has no delegation in poppy_dlg', {
+      reason: 'missing',
+      claim: 'poppy_dlg',
+    })
   }
-  const { delegation, agent } = await verifyDelegation(header.poppy_dlg, iss, agents, now, tolerance)
+  const { delegation, agent } = await verifyDelegation(
+    header.poppy_dlg,
+    iss,
+    agents,
+    now,
+    tolerance,
+  )
 
   // §5.2 step 3: verify with cnf.jwk, and kid is that key's thumbprint
   if (header.kid !== delegation.jkt) {
-    throw new PoppySessionInvalid("kid isn't the delegated key's thumbprint", { reason: 'mismatch', claim: 'kid' })
+    throw new PoppySessionInvalid("kid isn't the delegated key's thumbprint", {
+      reason: 'mismatch',
+      claim: 'kid',
+    })
   }
   try {
     const key = await importJWK(delegation.jwk, 'ES256')
     await compactVerify(jwt.trim(), key, { algorithms: ['ES256'] })
   } catch (err) {
-    throw new PoppySessionInvalid("the Session JWT's signature doesn't verify with the delegated key", {
-      cause: err,
-      reason: 'check_failed',
-    })
+    throw new PoppySessionInvalid(
+      "the Session JWT's signature doesn't verify with the delegated key",
+      {
+        cause: err,
+        reason: 'check_failed',
+      },
+    )
   }
 
   // §3.4: an endpoint that verifies the Session header also checks Poppy-Version
@@ -343,7 +401,10 @@ async function verifySession(
   // §5.3 step 2
   const audiences = typeof options.audience === 'string' ? [options.audience] : options.audience!
   if (!audiences.includes(claims.aud)) {
-    throw new PoppyClaimValidationFailed(`aud must be ${audiences.join(' or ')}`, { claim: 'aud', reason: 'check_failed' })
+    throw new PoppyClaimValidationFailed(`aud must be ${audiences.join(' or ')}`, {
+      claim: 'aud',
+      reason: 'check_failed',
+    })
   }
   if (claims.htm !== request.method) {
     throw new PoppyClaimValidationFailed(`htm doesn't match the request method ${request.method}`, {
@@ -353,7 +414,10 @@ async function verifySession(
   }
   const target = publicUrlOf(request, options.publicUrl)
   if (!sameHtu(claims.htu, target)) {
-    throw new PoppyClaimValidationFailed("htu doesn't match the request URL", { claim: 'htu', reason: 'check_failed' })
+    throw new PoppyClaimValidationFailed("htu doesn't match the request URL", {
+      claim: 'htu',
+      reason: 'check_failed',
+    })
   }
   if (claims.iat < now - iatWindow - tolerance || claims.iat > now + tolerance) {
     throw new PoppyClaimValidationFailed('iat is outside the acceptance window; check the clock', {
@@ -365,16 +429,24 @@ async function verifySession(
   // §5.3 step 3: ath covers the access token, the token was issued to iss, and ath is absent without one
   if (accessToken !== undefined) {
     if (claims.ath === undefined) {
-      throw new PoppyAccessTokenBindingFailed('the request carries an access token but the Session JWT has no ath', {
-        claim: 'ath',
-        reason: 'missing',
-      })
+      throw new PoppyAccessTokenBindingFailed(
+        'the request carries an access token but the Session JWT has no ath',
+        {
+          claim: 'ath',
+          reason: 'missing',
+        },
+      )
     }
     if (claims.ath !== (await sha256b64url(accessToken))) {
-      throw new PoppyAccessTokenBindingFailed("ath doesn't match the access token", { claim: 'ath', reason: 'mismatch' })
+      throw new PoppyAccessTokenBindingFailed("ath doesn't match the access token", {
+        claim: 'ath',
+        reason: 'mismatch',
+      })
     }
     const clientIdOf = options.accessToken?.clientIdOf
-    const tokenClient = clientIdOf ? await clientIdOf(accessToken, request) : defaultClientIdOf(accessToken)
+    const tokenClient = clientIdOf
+      ? await clientIdOf(accessToken, request)
+      : defaultClientIdOf(accessToken)
     if (tokenClient === undefined) {
       throw new PoppyAccessTokenBindingFailed(
         "can't tell which client the access token was issued to; set accessToken.clientIdOf",
@@ -382,10 +454,13 @@ async function verifySession(
       )
     }
     if (tokenClient !== null && tokenClient !== iss) {
-      throw new PoppyAccessTokenBindingFailed("the access token was issued to another client than the Session's", {
-        claim: 'client_id',
-        reason: 'mismatch',
-      })
+      throw new PoppyAccessTokenBindingFailed(
+        "the access token was issued to another client than the Session's",
+        {
+          claim: 'client_id',
+          reason: 'mismatch',
+        },
+      )
     }
   } else if (claims.ath !== undefined) {
     throw new PoppyAccessTokenBindingFailed('ath is present but the request has no access token', {
@@ -405,12 +480,23 @@ async function verifySession(
       ...(options.currentDate ? { currentDate: options.currentDate } : {}),
     })
     if (!operator.verified && options.webBotAuth.required) {
-      throw new PoppyOperatorSignatureInvalid(`operator signature: ${operator.message}`, { reason: operator.reason })
+      throw new PoppyOperatorSignatureInvalid(`operator signature: ${operator.message}`, {
+        reason: operator.reason,
+      })
     }
   }
 
-  if (!(await isAllowed(options.policy, { clientId: iss, metadata: agent.metadata, ...(operator ? { operator } : {}) }, request))) {
-    throw new PoppyAgentRefused('this Personal Agent is not accepted here', { reason: 'not_allowed', claim: 'iss' })
+  if (
+    !(await isAllowed(
+      options.policy,
+      { clientId: iss, metadata: agent.metadata, ...(operator ? { operator } : {}) },
+      request,
+    ))
+  ) {
+    throw new PoppyAgentRefused('this Personal Agent is not accepted here', {
+      reason: 'not_allowed',
+      claim: 'iss',
+    })
   }
 
   const session: VerifiedPoppySession = {
@@ -426,7 +512,10 @@ async function verifySession(
   if (options.replay) {
     const key = await sha256hex(`${iss}\n${claims.jti}`)
     if (await options.replay(key, Math.ceil(iatWindow + 2 * tolerance))) {
-      throw new PoppyReplayed('this Session JWT was already used', { claim: 'jti', reason: 'check_failed' })
+      throw new PoppyReplayed('this Session JWT was already used', {
+        claim: 'jti',
+        reason: 'check_failed',
+      })
     }
   }
 
@@ -434,12 +523,18 @@ async function verifySession(
   if (options.sessions) {
     const state = await options.sessions(session, request)
     if (state) {
-      if (state.ended) throw new PoppySessionEnded('the Company ended this Session; start a new one with a new sid')
+      if (state.ended)
+        throw new PoppySessionEnded(
+          'the Company ended this Session; start a new one with a new sid',
+        )
       if (state.agentId !== undefined && state.agentId !== (claims.agent_id ?? null)) {
-        throw new PoppyClaimValidationFailed('agent_id differs from earlier requests in this Session', {
-          claim: 'agent_id',
-          reason: 'mismatch',
-        })
+        throw new PoppyClaimValidationFailed(
+          'agent_id differs from earlier requests in this Session',
+          {
+            claim: 'agent_id',
+            reason: 'mismatch',
+          },
+        )
       }
     }
   }
@@ -459,7 +554,10 @@ async function verifySession(
  * @param request The request.
  * @param options What to accept.
  */
-export async function verifyPoppyRequest(request: Request, options: VerifyPoppyRequestOptions): Promise<PoppyResult> {
+export async function verifyPoppyRequest(
+  request: Request,
+  options: VerifyPoppyRequestOptions,
+): Promise<PoppyResult> {
   validateVerifyOptions(options)
   const jwt = request.headers.get('poppy-session')
   if (jwt === null) return { state: 'absent' }

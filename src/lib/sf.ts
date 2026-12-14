@@ -207,7 +207,9 @@ class Parser {
         this.i += 2
       } else if (c === '"') {
         try {
-          return new TextDecoder('utf-8', { fatal: true, ignoreBOM: false }).decode(new Uint8Array(bytes))
+          return new TextDecoder('utf-8', { fatal: true, ignoreBOM: false }).decode(
+            new Uint8Array(bytes),
+          )
         } catch {
           this.fail('display string is not UTF-8')
         }

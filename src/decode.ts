@@ -65,7 +65,8 @@ function claimFail(claim: string, reason: string, message: string): never {
 function nonEmpty(claims: Record<string, unknown>, name: string): string {
   const v = claims[name]
   if (v === undefined) claimFail(name, 'missing', `the Session JWT has no ${name}`)
-  if (typeof v !== 'string' || v === '') claimFail(name, 'invalid', `${name} must be a non-empty string`)
+  if (typeof v !== 'string' || v === '')
+    claimFail(name, 'invalid', `${name} must be a non-empty string`)
   return v
 }
 
@@ -78,39 +79,62 @@ function nonEmpty(claims: Record<string, unknown>, name: string): string {
  */
 export function decodePoppySession(jwt: string): DecodedSessionJwt {
   const value = jwt.trim()
-  if (value.split('.').length !== 3) throw new PoppySessionInvalid('Poppy-Session is not a compact JWS', { reason: 'invalid' })
+  if (value.split('.').length !== 3)
+    throw new PoppySessionInvalid('Poppy-Session is not a compact JWS', { reason: 'invalid' })
   const header = unverifiedHeader(value)
-  if (!header) throw new PoppySessionInvalid("the Session JWT's header isn't a JSON object", { reason: 'invalid' })
+  if (!header)
+    throw new PoppySessionInvalid("the Session JWT's header isn't a JSON object", {
+      reason: 'invalid',
+    })
   if (!typIs(header.typ, 'poppy-session+jwt')) {
-    throw new PoppySessionInvalid("the Session JWT's typ isn't poppy-session+jwt", { reason: 'invalid', claim: 'typ' })
+    throw new PoppySessionInvalid("the Session JWT's typ isn't poppy-session+jwt", {
+      reason: 'invalid',
+      claim: 'typ',
+    })
   }
   if (header.alg !== 'ES256') {
-    throw new PoppySessionInvalid("the Session JWT's alg must be ES256", { reason: 'invalid', claim: 'alg' })
+    throw new PoppySessionInvalid("the Session JWT's alg must be ES256", {
+      reason: 'invalid',
+      claim: 'alg',
+    })
   }
   if (typeof header.kid !== 'string' || header.kid === '') {
     throw new PoppySessionInvalid('the Session JWT has no kid', { reason: 'missing', claim: 'kid' })
   }
   if (header.poppy_dlg !== undefined && typeof header.poppy_dlg !== 'string') {
-    throw new PoppySessionInvalid('poppy_dlg must be a compact JWS', { reason: 'invalid', claim: 'poppy_dlg' })
+    throw new PoppySessionInvalid('poppy_dlg must be a compact JWS', {
+      reason: 'invalid',
+      claim: 'poppy_dlg',
+    })
   }
 
   const claims = unverifiedPayload(value)
-  if (!claims) throw new PoppySessionInvalid("the Session JWT's payload isn't a JSON object", { reason: 'invalid' })
+  if (!claims)
+    throw new PoppySessionInvalid("the Session JWT's payload isn't a JSON object", {
+      reason: 'invalid',
+    })
   nonEmpty(claims, 'iss')
   if (claims.aud === undefined) claimFail('aud', 'missing', 'the Session JWT has no aud')
-  if (typeof claims.aud !== 'string') claimFail('aud', 'invalid', 'aud must be a single string (§10.4)')
+  if (typeof claims.aud !== 'string')
+    claimFail('aud', 'invalid', 'aud must be a single string (§10.4)')
   const sid = nonEmpty(claims, 'sid')
-  if (!ID_PATTERN.test(sid)) claimFail('sid', 'invalid', 'sid must be 1-256 URL-safe base64 characters (§8.2)')
+  if (!ID_PATTERN.test(sid))
+    claimFail('sid', 'invalid', 'sid must be 1-256 URL-safe base64 characters (§8.2)')
   nonEmpty(claims, 'sub')
-  if (claims.agent_id !== undefined && (typeof claims.agent_id !== 'string' || claims.agent_id === '')) {
+  if (
+    claims.agent_id !== undefined &&
+    (typeof claims.agent_id !== 'string' || claims.agent_id === '')
+  ) {
     claimFail('agent_id', 'invalid', 'agent_id must be a non-empty string')
   }
   nonEmpty(claims, 'htm')
   nonEmpty(claims, 'htu')
   if (claims.iat === undefined) claimFail('iat', 'missing', 'the Session JWT has no iat')
-  if (typeof claims.iat !== 'number' || !Number.isFinite(claims.iat)) claimFail('iat', 'invalid', 'iat must be a number')
+  if (typeof claims.iat !== 'number' || !Number.isFinite(claims.iat))
+    claimFail('iat', 'invalid', 'iat must be a number')
   nonEmpty(claims, 'jti')
-  if (claims.ath !== undefined && typeof claims.ath !== 'string') claimFail('ath', 'invalid', 'ath must be a string')
+  if (claims.ath !== undefined && typeof claims.ath !== 'string')
+    claimFail('ath', 'invalid', 'ath must be a string')
 
   return { header: header as SessionHeader, claims: claims as SessionClaims }
 }

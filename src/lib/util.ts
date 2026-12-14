@@ -36,7 +36,9 @@ export function epoch(date: Date): number {
 /** Parses a JSON object from bytes, or returns undefined. */
 export function parseJsonObject(bytes: Uint8Array): Record<string, unknown> | undefined {
   try {
-    const value: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true, ignoreBOM: false }).decode(bytes))
+    const value: unknown = JSON.parse(
+      new TextDecoder('utf-8', { fatal: true, ignoreBOM: false }).decode(bytes),
+    )
     return isObject(value) ? value : undefined
   } catch {
     return undefined
@@ -107,7 +109,11 @@ export class Lru<K, V> {
  * handling another (Cloudflare Workers, Vercel Edge). Same detection as jose's `createRemoteJWKSet`.
  */
 export function isolatesRequests(): boolean {
-  const g = globalThis as { WebSocketPair?: unknown; EdgeRuntime?: unknown; navigator?: { userAgent?: string } }
+  const g = globalThis as {
+    WebSocketPair?: unknown
+    EdgeRuntime?: unknown
+    navigator?: { userAgent?: string }
+  }
   return (
     typeof g.WebSocketPair !== 'undefined' ||
     g.navigator?.userAgent === 'Cloudflare-Workers' ||

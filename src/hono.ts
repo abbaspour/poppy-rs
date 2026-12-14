@@ -62,10 +62,15 @@ export interface PoppyContext<E extends PoppyEnv = any> {
 type Next = () => Promise<void>
 
 /** A Hono-compatible middleware function. */
-export type PoppyMiddleware<E extends PoppyEnv = any> = (c: PoppyContext<E>, next: Next) => Promise<Response | void>
+export type PoppyMiddleware<E extends PoppyEnv = any> = (
+  c: PoppyContext<E>,
+  next: Next,
+) => Promise<Response | void>
 
 /** Options for {@link poppy}. */
-export interface PoppyMiddlewareOptions<E extends PoppyEnv = any> extends VerifyPoppyRequestOptions {
+export interface PoppyMiddlewareOptions<
+  E extends PoppyEnv = any,
+> extends VerifyPoppyRequestOptions {
   /**
    * Refuse requests without `Poppy-Session` with `invalid_session`. Defaults to false: the request
    * continues with `c.var.poppy` set to `null`, as an ordinary website request.
@@ -92,11 +97,15 @@ export function poppy<E extends PoppyEnv = any>(
   if (typeof options !== 'function') validateVerifyOptions(options)
   return async (c, next) => {
     const opts = typeof options === 'function' ? await options(c) : options
-    const refuse = (error: PoppyError) => (opts.onError ? opts.onError(error, c) : errorResponse(error))
+    const refuse = (error: PoppyError) =>
+      opts.onError ? opts.onError(error, c) : errorResponse(error)
     const result = await verifyPoppyRequest(c.req.raw, opts)
     switch (result.state) {
       case 'absent':
-        if (opts.required) return refuse(new PoppySessionMissing('missing Poppy-Session header', { reason: 'missing' }))
+        if (opts.required)
+          return refuse(
+            new PoppySessionMissing('missing Poppy-Session header', { reason: 'missing' }),
+          )
         c.set('poppy', null)
         return next()
       case 'rejected':
@@ -120,8 +129,13 @@ function verifiedSession(c: PoppyContext): VerifiedPoppySession | undefined {
   return s?.verified ? s : undefined
 }
 
-function missing<E extends PoppyEnv>(c: PoppyContext<E>, options: GuardOptions<E> | undefined): Response | Promise<Response> {
-  const error = new PoppySessionMissing('this endpoint needs a verified Poppy-Session header', { reason: 'missing' })
+function missing<E extends PoppyEnv>(
+  c: PoppyContext<E>,
+  options: GuardOptions<E> | undefined,
+): Response | Promise<Response> {
+  const error = new PoppySessionMissing('this endpoint needs a verified Poppy-Session header', {
+    reason: 'missing',
+  })
   return options?.onError ? options.onError(error, c) : errorResponse(error)
 }
 
@@ -129,7 +143,9 @@ function missing<E extends PoppyEnv>(c: PoppyContext<E>, options: GuardOptions<E
  * Lets a request through only when {@link poppy} verified its Session, signed in or signed out. For
  * endpoints whose handling depends on Session claims (§5.3).
  */
-export function requirePoppySession<E extends PoppyEnv = any>(options?: GuardOptions<E>): PoppyMiddleware<E> {
+export function requirePoppySession<E extends PoppyEnv = any>(
+  options?: GuardOptions<E>,
+): PoppyMiddleware<E> {
   return async (c, next) => (verifiedSession(c) ? next() : missing(c, options))
 }
 
@@ -149,12 +165,20 @@ export interface SignedInGuardOptions<E extends PoppyEnv = any> extends GuardOpt
  * which tells the agent to sign the User in. The access token itself is your token middleware's to
  * validate.
  */
-export function requireSignedIn<E extends PoppyEnv = any>(options?: SignedInGuardOptions<E>): PoppyMiddleware<E> {
+export function requireSignedIn<E extends PoppyEnv = any>(
+  options?: SignedInGuardOptions<E>,
+): PoppyMiddleware<E> {
   return async (c, next) => {
     const s = verifiedSession(c)
     if (!s) return missing(c, options)
     if (s.mode === 'signed-in') return next()
-    const challenge = typeof options?.challenge === 'function' ? options.challenge(c) : (options?.challenge ?? 'Bearer')
-    return new Response(null, { status: 401, headers: { 'www-authenticate': challenge, 'cache-control': 'no-store' } })
+    const challenge =
+      typeof options?.challenge === 'function'
+        ? options.challenge(c)
+        : (options?.challenge ?? 'Bearer')
+    return new Response(null, {
+      status: 401,
+      headers: { 'www-authenticate': challenge, 'cache-control': 'no-store' },
+    })
   }
 }

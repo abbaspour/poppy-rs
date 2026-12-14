@@ -65,7 +65,10 @@ export class PoppyError extends Error {
   /** The claim or header member the check was about, when there is one. */
   claim?: string
 
-  constructor(message?: string, options?: { cause?: unknown; reason?: PoppyFailureReason; claim?: string }) {
+  constructor(
+    message?: string,
+    options?: { cause?: unknown; reason?: PoppyFailureReason; claim?: string },
+  ) {
     super(message, options?.cause === undefined ? undefined : { cause: options.cause })
     this.name = this.constructor.name
     if (options?.reason) this.reason = options.reason
@@ -135,7 +138,10 @@ export class AgentMetadataError extends PoppyError {
   override code: PoppyErrorCode | (string & {}) = 'ERR_POPPY_AGENT_METADATA'
   transient: boolean
 
-  constructor(message: string, options?: { cause?: unknown; transient?: boolean; reason?: PoppyFailureReason }) {
+  constructor(
+    message: string,
+    options?: { cause?: unknown; transient?: boolean; reason?: PoppyFailureReason },
+  ) {
     super(message, options)
     this.transient = options?.transient ?? false
   }
@@ -178,9 +184,15 @@ export class PoppyOperatorSignatureInvalid extends PoppyError {
  * @param options.description Set to `false` to leave `error_description` out, or to a string to
  *   replace the error's message.
  */
-export function errorResponse(error: PoppyError, options?: { description?: string | false }): Response {
-  const description = options?.description === false ? undefined : (options?.description ?? error.message)
-  const body = description ? { error: error.error, error_description: description } : { error: error.error }
+export function errorResponse(
+  error: PoppyError,
+  options?: { description?: string | false },
+): Response {
+  const description =
+    options?.description === false ? undefined : (options?.description ?? error.message)
+  const body = description
+    ? { error: error.error, error_description: description }
+    : { error: error.error }
   return new Response(JSON.stringify(body), {
     status: error.status,
     headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },

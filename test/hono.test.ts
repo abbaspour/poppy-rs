@@ -1,6 +1,11 @@
 import { Hono } from 'hono'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { type AgentResolver, createAgentResolver, customFetch, errorResponse } from '../src/index.js'
+import {
+  type AgentResolver,
+  createAgentResolver,
+  customFetch,
+  errorResponse,
+} from '../src/index.js'
 import { type PoppyVariables, poppy, requirePoppySession, requireSignedIn } from '../src/hono.js'
 import {
   COMPANY_ID,
@@ -33,8 +38,18 @@ function app() {
   )
   a.get('/api/products', (c) => c.json({ poppy: c.var.poppy?.clientId ?? null }))
   a.post('/api/cart', requirePoppySession(), (c) => c.json({ mode: c.var.poppy!.mode }))
-  a.get('/api/orders', requireSignedIn({ challenge: 'Bearer scope="orders:read"' }), (c) => c.json({ ok: true }))
-  a.use('/strict/*', poppy({ audience: COMPANY_ID, agents, required: true, onError: (e) => errorResponse(e, { description: false }) }))
+  a.get('/api/orders', requireSignedIn({ challenge: 'Bearer scope="orders:read"' }), (c) =>
+    c.json({ ok: true }),
+  )
+  a.use(
+    '/strict/*',
+    poppy({
+      audience: COMPANY_ID,
+      agents,
+      required: true,
+      onError: (e) => errorResponse(e, { description: false }),
+    }),
+  )
   a.get('/strict/x', (c) => c.text('ok'))
   return a
 }
@@ -55,14 +70,21 @@ describe('poppy() on Hono', () => {
   })
 
   it('verifies a Session and exposes it', async () => {
-    const res = await app().fetch(await poppyRequest(key, { method: 'GET', url: 'https://shop.example/api/products' }), env)
+    const res = await app().fetch(
+      await poppyRequest(key, { method: 'GET', url: 'https://shop.example/api/products' }),
+      env,
+    )
     expect(await res.json()).toEqual({ poppy: agent.clientId })
     expect(verified).toEqual([agent.clientId])
   })
 
   it('refuses a bad Session with 400 invalid_session', async () => {
     const res = await app().fetch(
-      await poppyRequest(key, { method: 'GET', url: 'https://shop.example/api/products', aud: 'https://other.example' }),
+      await poppyRequest(key, {
+        method: 'GET',
+        url: 'https://shop.example/api/products',
+        aud: 'https://other.example',
+      }),
       env,
     )
     expect(res.status).toBe(400)
@@ -70,19 +92,29 @@ describe('poppy() on Hono', () => {
   })
 
   it('requirePoppySession allows signed-out Sessions and refuses requests without one', async () => {
-    const ok = await app().fetch(await poppyRequest(key, { method: 'POST', url: 'https://shop.example/api/cart', body: '{}' }), env)
+    const ok = await app().fetch(
+      await poppyRequest(key, { method: 'POST', url: 'https://shop.example/api/cart', body: '{}' }),
+      env,
+    )
     expect(await ok.json()).toEqual({ mode: 'signed-out' })
     const none = await app().request('https://shop.example/api/cart', { method: 'POST' }, env)
     expect(none.status).toBe(400)
   })
 
   it('requireSignedIn challenges a signed-out Session and passes a signed-in one', async () => {
-    const out = await app().fetch(await poppyRequest(key, { method: 'GET', url: 'https://shop.example/api/orders' }), env)
+    const out = await app().fetch(
+      await poppyRequest(key, { method: 'GET', url: 'https://shop.example/api/orders' }),
+      env,
+    )
     expect(out.status).toBe(401)
     expect(out.headers.get('www-authenticate')).toBe('Bearer scope="orders:read"')
     const token = fakeAccessToken({ client_id: agent.clientId })
     const signedIn = await app().fetch(
-      await poppyRequest(key, { method: 'GET', url: 'https://shop.example/api/orders', accessToken: token }),
+      await poppyRequest(key, {
+        method: 'GET',
+        url: 'https://shop.example/api/orders',
+        accessToken: token,
+      }),
       env,
     )
     expect(signedIn.status).toBe(200)

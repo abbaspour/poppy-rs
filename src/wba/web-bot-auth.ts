@@ -26,7 +26,12 @@ import {
   usableForVerify,
   verifyWithJwk,
 } from './httpsig.js'
-import type { FailedOperatorSignature, HttpSigAlgorithm, OperatorFailure, OperatorSignature } from './types.js'
+import type {
+  FailedOperatorSignature,
+  HttpSigAlgorithm,
+  OperatorFailure,
+  OperatorSignature,
+} from './types.js'
 
 /** The well-known path of a key directory. */
 export const DIRECTORY_PATH = '/.well-known/http-message-signatures-directory'
@@ -139,14 +144,20 @@ async function allowedDirectory(
 ): Promise<boolean> {
   if (policy === undefined) return true
   if (typeof policy === 'function') return (await policy(url)) === true
-  const list: readonly string[] = Array.isArray(policy) ? policy : [...(policy as ReadonlySet<string>)]
+  const list: readonly string[] = Array.isArray(policy)
+    ? policy
+    : [...(policy as ReadonlySet<string>)]
   let origin: string | undefined
   try {
     origin = new URL(signatureAgent).origin
   } catch {
     origin = undefined
   }
-  return list.includes(url) || list.includes(signatureAgent) || (origin !== undefined && list.includes(origin))
+  return (
+    list.includes(url) ||
+    list.includes(signatureAgent) ||
+    (origin !== undefined && list.includes(origin))
+  )
 }
 
 /** @internal */
@@ -168,7 +179,10 @@ export function validateWebBotAuthOptions(o: unknown): void {
  * @param request The request.
  * @param options Where keys come from and what a signature must cover.
  */
-export async function verifyWebBotAuth(request: Request, options: VerifyWebBotAuthOptions): Promise<OperatorSignature> {
+export async function verifyWebBotAuth(
+  request: Request,
+  options: VerifyWebBotAuthOptions,
+): Promise<OperatorSignature> {
   const tag = options.tag ?? 'web-bot-auth'
   const tolerance = options.clockTolerance ?? 30
   const maxAge = options.maxAge ?? 300
@@ -180,21 +194,33 @@ export async function verifyWebBotAuth(request: Request, options: VerifyWebBotAu
   const inputHeader = request.headers.get('signature-input')
   const sigHeader = request.headers.get('signature')
   if (!inputHeader || !sigHeader) {
-    return { verified: false, reason: 'missing', message: 'the request has no Signature-Input and Signature headers' }
+    return {
+      verified: false,
+      reason: 'missing',
+      message: 'the request has no Signature-Input and Signature headers',
+    }
   }
   let parsed: ParsedSignature[]
   try {
     parsed = parseSignatureHeaders(inputHeader, sigHeader)
   } catch (err) {
     if (!(err instanceof StructuredFieldError)) throw err
-    return { verified: false, reason: 'malformed', message: `Signature-Input or Signature doesn't parse: ${err.message}` }
+    return {
+      verified: false,
+      reason: 'malformed',
+      message: `Signature-Input or Signature doesn't parse: ${err.message}`,
+    }
   }
   const candidates = parsed.filter((s) => strParam(s, 'tag') === tag)
   if (candidates.length === 0) {
     return { verified: false, reason: 'no_matching_tag', message: `no signature has tag="${tag}"` }
   }
 
-  let best: FailedOperatorSignature = { verified: false, reason: 'missing', message: 'no signature could be used' }
+  let best: FailedOperatorSignature = {
+    verified: false,
+    reason: 'missing',
+    message: 'no signature could be used',
+  }
   const note = (reason: OperatorFailure, msg: string) => {
     if (RANK[reason] >= RANK[best.reason]) best = { verified: false, reason, message: msg }
   }
@@ -210,7 +236,11 @@ export async function verifyWebBotAuth(request: Request, options: VerifyWebBotAu
     const keyid = strParam(sig, 'keyid')
     const nonce = strParam(sig, 'nonce')
     const algParam = strParam(sig, 'alg')
-    if (created === undefined || keyid === undefined || (options.requireExpires !== false && expires === undefined)) {
+    if (
+      created === undefined ||
+      keyid === undefined ||
+      (options.requireExpires !== false && expires === undefined)
+    ) {
       note('malformed', `signature ${sig.label} needs created, expires and keyid`)
       continue
     }
@@ -222,7 +252,10 @@ export async function verifyWebBotAuth(request: Request, options: VerifyWebBotAu
       note('not_yet_valid', `signature ${sig.label} was created in the future`)
       continue
     }
-    if (now - created > maxAge + tolerance || (expires !== undefined && expires <= now - tolerance)) {
+    if (
+      now - created > maxAge + tolerance ||
+      (expires !== undefined && expires <= now - tolerance)
+    ) {
       note('expired', `signature ${sig.label} has expired`)
       continue
     }
@@ -242,14 +275,18 @@ export async function verifyWebBotAuth(request: Request, options: VerifyWebBotAu
     let signatureAgent: string | undefined
     let directory: string | undefined
     const match = async (k: JWK) =>
-      usableForVerify(k) && (k.kid === keyid || (await calculateJwkThumbprint(k).catch(() => '')) === keyid)
+      usableForVerify(k) &&
+      (k.kid === keyid || (await calculateJwkThumbprint(k).catch(() => '')) === keyid)
     if (signatureAgentHeader !== null) {
       const covered = sig.components.find((c) => nameOf(c) === 'signature-agent')!
       try {
         signatureAgent = signatureAgentUrl(signatureAgentHeader, covered)
         directory = directoryUrlOf(signatureAgent)
       } catch (err) {
-        note('malformed', `Signature-Agent can't be used: ${err instanceof Error ? err.message : String(err)}`)
+        note(
+          'malformed',
+          `Signature-Agent can't be used: ${err instanceof Error ? err.message : String(err)}`,
+        )
         continue
       }
       if (!(await allowedDirectory(options.directories, directory, signatureAgent))) {
@@ -297,7 +334,11 @@ export async function verifyWebBotAuth(request: Request, options: VerifyWebBotAu
       note('signature', `signature ${sig.label} doesn't verify`)
       continue
     }
-    if (nonce !== undefined && options.nonce && (await options.nonce(nonce, maxAge + 2 * tolerance))) {
+    if (
+      nonce !== undefined &&
+      options.nonce &&
+      (await options.nonce(nonce, maxAge + 2 * tolerance))
+    ) {
       note('replayed', `signature ${sig.label} reuses a nonce`)
       continue
     }

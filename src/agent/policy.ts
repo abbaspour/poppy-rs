@@ -53,23 +53,36 @@ function inList(list: AgentList, clientId: string): boolean {
 }
 
 /** @internal */
-export async function isBlocked(policy: AgentPolicy | undefined, clientId: string, request: Request): Promise<boolean> {
+export async function isBlocked(
+  policy: AgentPolicy | undefined,
+  clientId: string,
+  request: Request,
+): Promise<boolean> {
   const block = policy?.block
   if (!block) return false
-  return typeof block === 'function' ? (await block(clientId, request)) === true : inList(block, clientId)
+  return typeof block === 'function'
+    ? (await block(clientId, request)) === true
+    : inList(block, clientId)
 }
 
 /** @internal */
-export async function isAllowed(policy: AgentPolicy | undefined, agent: VerifiedAgent, request: Request): Promise<boolean> {
+export async function isAllowed(
+  policy: AgentPolicy | undefined,
+  agent: VerifiedAgent,
+  request: Request,
+): Promise<boolean> {
   const allow = policy?.allow
   if (!allow) return true
-  return typeof allow === 'function' ? (await allow(agent, request)) === true : inList(allow, agent.clientId)
+  return typeof allow === 'function'
+    ? (await allow(agent, request)) === true
+    : inList(allow, agent.clientId)
 }
 
 /** @internal */
 export function validatePolicy(policy: unknown): void {
   if (policy === undefined) return
-  if (typeof policy !== 'object' || policy === null) throw new TypeError('"policy" must be an object')
+  if (typeof policy !== 'object' || policy === null)
+    throw new TypeError('"policy" must be an object')
   for (const k of ['block', 'allow'] as const) {
     const v = (policy as Record<string, unknown>)[k]
     if (v !== undefined && typeof v !== 'function' && !Array.isArray(v) && !(v instanceof Set)) {
@@ -93,7 +106,9 @@ function hostOf(subject: string | { clientId: string }): URL | undefined {
  * > A shared origin alone doesn't make two client IDs the same client (§5.3). Use this only for
  * > operators you trust with every client ID on their origin.
  */
-export function byOrigin(origins: readonly string[]): (subject: string | { clientId: string }) => boolean {
+export function byOrigin(
+  origins: readonly string[],
+): (subject: string | { clientId: string }) => boolean {
   const set = new Set(origins.map((o) => new URL(o).origin))
   return (subject) => {
     const url = hostOf(subject)
@@ -105,7 +120,9 @@ export function byOrigin(origins: readonly string[]): (subject: string | { clien
  * Matches agents whose `client_id` host is one of these domains or a subdomain of one, such as
  * `agent.example`. The same note as {@link byOrigin} applies.
  */
-export function byDomainSuffix(domains: readonly string[]): (subject: string | { clientId: string }) => boolean {
+export function byDomainSuffix(
+  domains: readonly string[],
+): (subject: string | { clientId: string }) => boolean {
   const list = domains.map((d) => d.toLowerCase().replace(/^\.+/, ''))
   return (subject) => {
     const url = hostOf(subject)

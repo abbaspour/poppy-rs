@@ -32,11 +32,13 @@ function fail(message: string, reason: string, claim?: string): never {
 }
 
 function checkKeyUse(jwk: JWK, alg: string): void {
-  if (jwk.use !== undefined && jwk.use !== 'sig') fail("the delegation's signing key isn't for signatures", 'invalid', 'kid')
+  if (jwk.use !== undefined && jwk.use !== 'sig')
+    fail("the delegation's signing key isn't for signatures", 'invalid', 'kid')
   if (jwk.key_ops !== undefined && !jwk.key_ops.includes('verify')) {
     fail("the delegation's signing key doesn't allow verify", 'invalid', 'kid')
   }
-  if (jwk.alg !== undefined && jwk.alg !== alg) fail(`the delegation's signing key is for ${jwk.alg}, not ${alg}`, 'mismatch', 'alg')
+  if (jwk.alg !== undefined && jwk.alg !== alg)
+    fail(`the delegation's signing key is for ${jwk.alg}, not ${alg}`, 'mismatch', 'alg')
 }
 
 function isP256PublicJwk(jwk: unknown): jwk is JWK {
@@ -67,10 +69,17 @@ export async function verifyDelegation(
   const header = unverifiedHeader(compact)
   if (!header) fail('the delegation is not a compact JWS', 'invalid')
   const h = header!
-  if (!typIs(h.typ, 'poppy-delegation+jwt')) fail("the delegation's typ isn't poppy-delegation+jwt", 'invalid', 'typ')
-  if (h.alg !== 'ES256' && h.alg !== 'PS384') fail("the delegation's alg must be ES256 or PS384", 'invalid', 'alg')
+  if (!typIs(h.typ, 'poppy-delegation+jwt'))
+    fail("the delegation's typ isn't poppy-delegation+jwt", 'invalid', 'typ')
+  if (h.alg !== 'ES256' && h.alg !== 'PS384')
+    fail("the delegation's alg must be ES256 or PS384", 'invalid', 'alg')
   if (typeof h.kid !== 'string' || h.kid === '') fail('the delegation has no kid', 'missing', 'kid')
-  if (h.crit !== undefined) fail('the delegation has crit header parameters this resource does not understand', 'invalid', 'crit')
+  if (h.crit !== undefined)
+    fail(
+      'the delegation has crit header parameters this resource does not understand',
+      'invalid',
+      'crit',
+    )
   const alg = h.alg as 'ES256' | 'PS384'
   const kid = h.kid as string
 
@@ -81,7 +90,9 @@ export async function verifyDelegation(
     ;({ agent, jwk } = await agents.resolveKey(iss, kid))
   } catch (err) {
     if (err instanceof AgentMetadataError) throw err
-    throw new AgentMetadataError(`could not resolve the agent's keys: ${String(err)}`, { cause: err })
+    throw new AgentMetadataError(`could not resolve the agent's keys: ${String(err)}`, {
+      cause: err,
+    })
   }
 
   const cache = internals.get(agents)?.delegations
@@ -99,24 +110,32 @@ export async function verifyDelegation(
       const result = await compactVerify(compact, key, { algorithms: [alg] })
       payload = parseJsonObject(result.payload)
     } catch (err) {
-      throw new PoppyDelegationInvalid("the delegation's signature doesn't verify", { cause: err, reason: 'check_failed' })
+      throw new PoppyDelegationInvalid("the delegation's signature doesn't verify", {
+        cause: err,
+        reason: 'check_failed',
+      })
     }
     if (!payload) fail("the delegation's payload isn't a JSON object", 'invalid')
     const p = payload!
     // 2. iss, expiry, and a lifetime of at most 24 hours
     if (p.iss !== iss) fail("the delegation's iss isn't the Session JWT's iss", 'mismatch', 'iss')
-    if (typeof p.iat !== 'number' || !Number.isFinite(p.iat)) fail('the delegation has no iat', 'missing', 'iat')
-    if (typeof p.exp !== 'number' || !Number.isFinite(p.exp)) fail('the delegation has no exp', 'missing', 'exp')
+    if (typeof p.iat !== 'number' || !Number.isFinite(p.iat))
+      fail('the delegation has no iat', 'missing', 'iat')
+    if (typeof p.exp !== 'number' || !Number.isFinite(p.exp))
+      fail('the delegation has no exp', 'missing', 'exp')
     const iat = p.iat as number
     const exp = p.exp as number
-    if (exp - iat > MAX_LIFETIME) fail('the delegation lasts more than 24 hours', 'check_failed', 'exp')
+    if (exp - iat > MAX_LIFETIME)
+      fail('the delegation lasts more than 24 hours', 'check_failed', 'exp')
     if (exp <= iat) fail("the delegation's exp isn't after its iat", 'check_failed', 'exp')
     const cnf = p.cnf
-    if (!isObject(cnf) || !isObject(cnf.jwk)) fail('the delegation has no cnf.jwk', 'missing', 'cnf')
+    if (!isObject(cnf) || !isObject(cnf.jwk))
+      fail('the delegation has no cnf.jwk', 'missing', 'cnf')
     const cnfJwk = (cnf as { jwk: Record<string, unknown> }).jwk
     if ('d' in cnfJwk) fail("the delegation's cnf.jwk contains a private key", 'invalid', 'cnf')
     // the Session JWT is ES256, so the delegated key is a P-256 key
-    if (!isP256PublicJwk(cnfJwk)) fail("the delegation's cnf.jwk isn't a P-256 public key", 'invalid', 'cnf')
+    if (!isP256PublicJwk(cnfJwk))
+      fail("the delegation's cnf.jwk isn't a P-256 public key", 'invalid', 'cnf')
     const pub: JWK = { kty: 'EC', crv: 'P-256', x: cnfJwk.x as string, y: cnfJwk.y as string }
     info = {
       iss,
@@ -133,7 +152,8 @@ export async function verifyDelegation(
   }
 
   if (info.exp <= now - clockTolerance) fail('the delegation has expired', 'expired', 'exp')
-  if (info.iat > now + clockTolerance) fail("the delegation's iat is in the future", 'check_failed', 'iat')
+  if (info.iat > now + clockTolerance)
+    fail("the delegation's iat is in the future", 'check_failed', 'iat')
 
   const delegation: DelegationInfo = {
     kid: info.kid,

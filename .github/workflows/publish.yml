@@ -1,0 +1,28 @@
+# Publishes to jsr.io with GitHub OIDC (no token stored), after the checks pass.
+# Needs the repository linked in the package's settings on jsr.io (Settings → GitHub repository).
+name: publish
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # the OIDC token jsr.io accepts instead of a login
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+      - run: npm install --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm test
+      - name: Check the tag matches jsr.json
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: test "v$(node -p 'require("./jsr.json").version')" = "$GITHUB_REF_NAME"
+      - run: npx --yes jsr publish

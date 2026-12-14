@@ -2,10 +2,32 @@
   "name": "@abbaspour/poppy-rs",
   "version": "0.1.0",
   "description": "Resource-server middleware for the Poppy Personal Agent Protocol 1.0: verifies Poppy-Session, the ath binding and Web Bot Auth. Runs on Cloudflare Workers, Node and Deno; mounts on Hono.",
+  "author": "Amin Abbaspour",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/abbaspour/poppy-rs.git"
+  },
+  "homepage": "https://jsr.io/@abbaspour/poppy-rs",
+  "bugs": {
+    "url": "https://github.com/abbaspour/poppy-rs/issues"
+  },
+  "keywords": [
+    "poppy",
+    "personal-agent",
+    "oauth",
+    "jwt",
+    "dpop",
+    "web-bot-auth",
+    "http-message-signatures",
+    "hono",
+    "cloudflare-workers"
+  ],
   "type": "module",
   "sideEffects": false,
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "exports": {
     ".": "./src/index.ts",
     "./hono": "./src/hono.ts",
@@ -14,13 +36,19 @@
     "./testing": "./src/testing/index.ts",
     "./package.json": "./package.json"
   },
-  "files": ["src/**/*.ts", "!src/**/*.test.ts", "README.md", "LICENSE"],
+  "files": [
+    "src/**/*.ts",
+    "!src/**/*.test.ts",
+    "README.md",
+    "LICENSE"
+  ],
   "scripts": {
     "typecheck": "tsc -p tsconfig.json && tsc -p test-d",
     "test": "vitest run",
     "test:workerd": "vitest run --config vitest.workerd.config.ts",
     "check": "npm run typecheck && npm run test && npm run test:workerd",
-    "jsr:dry-run": "npx jsr publish --dry-run"
+    "jsr:dry-run": "NPM_CONFIG_REGISTRY=https://registry.npmjs.org/ npx --yes jsr publish --dry-run --allow-dirty",
+    "jsr:publish": "NPM_CONFIG_REGISTRY=https://registry.npmjs.org/ npx --yes jsr publish"
   },
   "dependencies": {
     "jose": "^6.2.19"
@@ -29,6 +57,7 @@
     "@cloudflare/vitest-plugin": "^1.10.1",
     "@cloudflare/workers-types": "^5.20261129.1",
     "hono": "^4.13.23",
+    "prettier": "^3.6.2",
     "typescript": "^5.9.3",
     "vitest": "^5.1.2"
   }

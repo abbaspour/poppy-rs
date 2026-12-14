@@ -50,8 +50,10 @@ export function assertFetchableUrl(raw: string, options?: UrlGuardOptions): URL 
   if (url.protocol !== 'https:') {
     throw new AgentMetadataError(`not an HTTPS URL: ${raw}`, { reason: 'invalid' })
   }
-  const isAddress = /^[\d.]+$/.test(host) || host.includes(':') || host.startsWith('[') || /^0x/i.test(host)
-  const internal = !host.includes('.') || host.endsWith('.') || INTERNAL_SUFFIX.test(host) || host === 'localhost'
+  const isAddress =
+    /^[\d.]+$/.test(host) || host.includes(':') || host.startsWith('[') || /^0x/i.test(host)
+  const internal =
+    !host.includes('.') || host.endsWith('.') || INTERNAL_SUFFIX.test(host) || host === 'localhost'
   if (isAddress || internal) {
     throw new AgentMetadataError(`refusing an address or internal host name: ${raw}`, {
       reason: 'invalid',

@@ -63,9 +63,13 @@ describe('createAgentResolver', () => {
     const r = createAgentResolver({ [customFetch]: agent.fetch, cooldownDuration: 30_000 })
     await r.resolve(agent.clientId)
     advance(31_000)
-    await expect(r.resolveKey(agent.clientId, 'rotated')).rejects.toBeInstanceOf(errors.AgentMetadataError)
+    await expect(r.resolveKey(agent.clientId, 'rotated')).rejects.toBeInstanceOf(
+      errors.AgentMetadataError,
+    )
     expect(agent.calls).toHaveLength(4)
-    await expect(r.resolveKey(agent.clientId, 'rotated')).rejects.toBeInstanceOf(errors.AgentMetadataError)
+    await expect(r.resolveKey(agent.clientId, 'rotated')).rejects.toBeInstanceOf(
+      errors.AgentMetadataError,
+    )
     expect(agent.calls).toHaveLength(4) // cooling down
     advance(31_000)
     agent.docs.set(agent.jwksUri, { body: { keys: [{ ...agent.rootJwk, kid: 'rotated' }] } })
@@ -104,7 +108,9 @@ describe('createAgentResolver', () => {
 
   it('ignores a stored copy for another URL', async () => {
     const store = new MemoryStore()
-    await createAgentResolver({ [customFetch]: agent.fetch, [agentCache]: store }).resolve(agent.clientId)
+    await createAgentResolver({ [customFetch]: agent.fetch, [agentCache]: store }).resolve(
+      agent.clientId,
+    )
     const [k, v] = [...store.map][0]!
     store.map.set(k, { ...v, url: 'https://evil.example/agent.json' })
     const r = createAgentResolver({ [customFetch]: agent.fetch, [agentCache]: store })
@@ -119,7 +125,13 @@ describe('createAgentResolver', () => {
 
   it('drops private and symmetric keys from a key set', async () => {
     agent.docs.set(agent.jwksUri, {
-      body: { keys: [agent.rootJwk, { ...agent.rootJwk, kid: 'priv', d: 'secret' }, { kty: 'oct', k: 'c2VjcmV0', kid: 'sym' }] },
+      body: {
+        keys: [
+          agent.rootJwk,
+          { ...agent.rootJwk, kid: 'priv', d: 'secret' },
+          { kty: 'oct', k: 'c2VjcmV0', kid: 'sym' },
+        ],
+      },
     })
     const r = createAgentResolver({ [customFetch]: agent.fetch })
     expect((await r.resolve(agent.clientId)).keys.map((k) => k.kid)).toEqual([agent.rootJwk.kid])
@@ -158,7 +170,11 @@ describe('assertFetchableUrl (§3)', () => {
     expect(assertFetchableUrl('https://agent.example/agent.json').host).toBe('agent.example')
   })
   it('allows http://localhost only with allowInsecure', () => {
-    expect(assertFetchableUrl('http://localhost:8788/agent.json', { allowInsecure: true }).port).toBe('8788')
-    expect(() => assertFetchableUrl('http://agent.example/agent.json', { allowInsecure: true })).toThrow()
+    expect(
+      assertFetchableUrl('http://localhost:8788/agent.json', { allowInsecure: true }).port,
+    ).toBe('8788')
+    expect(() =>
+      assertFetchableUrl('http://agent.example/agent.json', { allowInsecure: true }),
+    ).toThrow()
   })
 })

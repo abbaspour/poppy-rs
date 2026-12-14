@@ -19,7 +19,13 @@
  */
 import { type JWK, SignJWT, calculateJwkThumbprint, exportJWK, generateKeyPair } from 'jose'
 import type { FetchImplementation } from '../agent/resolver.js'
-import { type InnerList, type Item, type Parameters, encodeBase64, serializeInnerList } from '../lib/sf.js'
+import {
+  type InnerList,
+  type Item,
+  type Parameters,
+  encodeBase64,
+  serializeInnerList,
+} from '../lib/sf.js'
 import { sha256b64url } from '../lib/util.js'
 import { signatureBase } from '../wba/httpsig.js'
 import { DIRECTORY_PATH } from '../wba/web-bot-auth.js'
@@ -58,7 +64,9 @@ function server(docs: Map<string, TestDocument>): TestServer {
 }
 
 /** Answers from the first server that has the URL. */
-export function combineFetch(...servers: Array<{ docs: Map<string, TestDocument>; fetch: FetchImplementation }>): FetchImplementation {
+export function combineFetch(
+  ...servers: Array<{ docs: Map<string, TestDocument>; fetch: FetchImplementation }>
+): FetchImplementation {
   return async (url, init) => {
     for (const s of servers) if (s.docs.has(url)) return s.fetch(url, init)
     return new Response('not found', { status: 404 })
@@ -80,7 +88,11 @@ export interface TestAgent extends TestServer {
  *
  * @param options.alg `PS384` gives a root key like a blind-signing agent's (§10.7).
  */
-export async function createTestAgent(options?: { clientId?: string; name?: string; alg?: 'ES256' | 'PS384' }): Promise<TestAgent> {
+export async function createTestAgent(options?: {
+  clientId?: string
+  name?: string
+  alg?: 'ES256' | 'PS384'
+}): Promise<TestAgent> {
   const clientId = options?.clientId ?? CLIENT_ID
   const jwksUri = new URL('/jwks.json', clientId).href
   const alg = options?.alg ?? 'ES256'
@@ -88,7 +100,17 @@ export async function createTestAgent(options?: { clientId?: string; name?: stri
   const pub = await exportJWK(publicKey)
   const rootJwk: JWK = { ...pub, kid: await calculateJwkThumbprint(pub), alg, use: 'sig' }
   const docs = new Map<string, TestDocument>([
-    [clientId, { body: { client_id: clientId, client_name: options?.name ?? 'Test Agent', jwks_uri: jwksUri, redirect_uris: [] } }],
+    [
+      clientId,
+      {
+        body: {
+          client_id: clientId,
+          client_name: options?.name ?? 'Test Agent',
+          jwks_uri: jwksUri,
+          redirect_uris: [],
+        },
+      },
+    ],
     [jwksUri, { body: { keys: [rootJwk] } }],
   ])
   return { ...server(docs), clientId, jwksUri, rootPrivate: privateKey, rootJwk, rootAlg: alg }
@@ -117,7 +139,10 @@ export interface DelegationOptions {
 }
 
 /** Makes a delegated key, and a delegation for it signed by the agent's root key. */
-export async function delegate(agent: TestAgent, options?: DelegationOptions): Promise<DelegatedKey> {
+export async function delegate(
+  agent: TestAgent,
+  options?: DelegationOptions,
+): Promise<DelegatedKey> {
   const { privateKey, publicKey } = await generateKeyPair('ES256', { extractable: true })
   const jwk = await exportJWK(publicKey)
   const now = Math.floor(Date.now() / 1000)
@@ -169,7 +194,11 @@ export async function sessionJwt(key: DelegatedKey, o: SessionJwtOptions): Promi
   if (o.agentId) claims.agent_id = o.agentId
   if (o.ath !== undefined) claims.ath = o.ath
   else if (o.accessToken) claims.ath = await sha256b64url(o.accessToken)
-  const header: Record<string, unknown> = { typ: o.typ ?? 'poppy-session+jwt', alg: 'ES256', kid: o.kid ?? key.thumbprint }
+  const header: Record<string, unknown> = {
+    typ: o.typ ?? 'poppy-session+jwt',
+    alg: 'ES256',
+    kid: o.kid ?? key.thumbprint,
+  }
   if (!o.noDelegation) header.poppy_dlg = key.delegation
   return new SignJWT(claims)
     .setProtectedHeader(header as { alg: string })
@@ -192,7 +221,10 @@ export interface PoppyRequestOptions extends SessionJwtOptions {
 }
 
 /** The headers a Personal Agent sends: `Poppy-Session`, `Poppy-Version`, and the access token. */
-export async function sessionHeaders(key: DelegatedKey, o: PoppyRequestOptions): Promise<Record<string, string>> {
+export async function sessionHeaders(
+  key: DelegatedKey,
+  o: PoppyRequestOptions,
+): Promise<Record<string, string>> {
   const headers: Record<string, string> = { 'poppy-session': await sessionJwt(key, o) }
   if (o.version !== null) headers['poppy-version'] = o.version ?? '1.0'
   if (o.extensions !== undefined) headers['poppy-extensions'] = o.extensions
@@ -204,12 +236,20 @@ export async function sessionHeaders(key: DelegatedKey, o: PoppyRequestOptions):
 export async function poppyRequest(key: DelegatedKey, o: PoppyRequestOptions): Promise<Request> {
   const headers = await sessionHeaders(key, o)
   if (o.body !== undefined) headers['content-type'] ??= 'application/json'
-  return new Request(o.url, { method: o.method, headers, ...(o.body !== undefined ? { body: o.body } : {}) })
+  return new Request(o.url, {
+    method: o.method,
+    headers,
+    ...(o.body !== undefined ? { body: o.body } : {}),
+  })
 }
 
 /** An unsigned JWT access token with these claims, for tests where the token isn't validated. */
 export function fakeAccessToken(claims: Record<string, unknown>): string {
-  const enc = (v: unknown) => encodeBase64(new TextEncoder().encode(JSON.stringify(v))).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_')
+  const enc = (v: unknown) =>
+    encodeBase64(new TextEncoder().encode(JSON.stringify(v)))
+      .replace(/=+$/, '')
+      .replace(/\+/g, '-')
+      .replace(/\//g, '_')
   return `${enc({ alg: 'RS256', typ: 'at+jwt' })}.${enc(claims)}.c2ln`
 }
 
@@ -226,12 +266,17 @@ export interface TestOperator extends TestServer {
 /** Creates an operator with an Ed25519 key at `{origin}/.well-known/http-message-signatures-directory`. */
 export async function createTestOperator(options?: { origin?: string }): Promise<TestOperator> {
   const origin = options?.origin ?? 'https://operator.example'
-  const pair = (await crypto.subtle.generateKey({ name: 'Ed25519' }, true, ['sign', 'verify'])) as CryptoKeyPair
+  const pair = (await crypto.subtle.generateKey({ name: 'Ed25519' }, true, [
+    'sign',
+    'verify',
+  ])) as CryptoKeyPair
   const exported = (await crypto.subtle.exportKey('jwk', pair.publicKey)) as JsonWebKey
   const jwk: JWK = { kty: 'OKP', crv: 'Ed25519', x: exported.x! }
   const keyid = await calculateJwkThumbprint(jwk)
   const directoryUrl = `${origin}${DIRECTORY_PATH}`
-  const docs = new Map<string, TestDocument>([[directoryUrl, { body: { keys: [{ ...jwk, kid: keyid }] } }]])
+  const docs = new Map<string, TestDocument>([
+    [directoryUrl, { body: { keys: [{ ...jwk, kid: keyid }] } }],
+  ])
   return { ...server(docs), origin, directoryUrl, privateKey: pair.privateKey, jwk, keyid }
 }
 
@@ -255,33 +300,52 @@ export interface WebBotAuthSignOptions {
 }
 
 /** Returns a copy of `request` signed by the operator with Web Bot Auth. */
-export async function signWebBotAuth(operator: TestOperator, request: Request, o?: WebBotAuthSignOptions): Promise<Request> {
+export async function signWebBotAuth(
+  operator: TestOperator,
+  request: Request,
+  o?: WebBotAuthSignOptions,
+): Promise<Request> {
   const headers = new Headers(request.headers)
   const created = o?.created ?? Math.floor(Date.now() / 1000)
   if (!o?.noSignatureAgent) {
-    headers.set('signature-agent', o?.dictionary ? `agent1="${operator.origin}"` : `"${operator.origin}"`)
+    headers.set(
+      'signature-agent',
+      o?.dictionary ? `agent1="${operator.origin}"` : `"${operator.origin}"`,
+    )
   }
-  const names =
-    o?.components ??
-    ['@authority', ...(o?.noSignatureAgent ? [] : ['signature-agent']), ...['poppy-session', 'authorization'].filter((h) => headers.has(h))]
+  const names = o?.components ?? [
+    '@authority',
+    ...(o?.noSignatureAgent ? [] : ['signature-agent']),
+    ...['poppy-session', 'authorization'].filter((h) => headers.has(h)),
+  ]
   const components: Item[] = names.map((name) => {
     const params: Parameters = new Map()
-    if (name === 'signature-agent' && o?.dictionary) params.set('key', { type: 'string', value: 'agent1' })
+    if (name === 'signature-agent' && o?.dictionary)
+      params.set('key', { type: 'string', value: 'agent1' })
     return { kind: 'item', value: { type: 'string', value: name }, params }
   })
   const params: Parameters = new Map()
   params.set('created', { type: 'integer', value: created })
-  if (o?.expires !== null) params.set('expires', { type: 'integer', value: o?.expires ?? created + 60 })
+  if (o?.expires !== null)
+    params.set('expires', { type: 'integer', value: o?.expires ?? created + 60 })
   params.set('keyid', { type: 'string', value: o?.keyid ?? operator.keyid })
   params.set('alg', { type: 'string', value: 'ed25519' })
   if (o?.nonce) params.set('nonce', { type: 'string', value: o.nonce })
   params.set('tag', { type: 'string', value: o?.tag ?? 'web-bot-auth' })
   const input: InnerList = { kind: 'inner', items: components, params }
-  const base = signatureBase({ components, input }, { method: request.method, url: new URL(o?.url ?? request.url), headers })
-  const sig = new Uint8Array(await crypto.subtle.sign({ name: 'Ed25519' }, operator.privateKey, new TextEncoder().encode(base)))
+  const base = signatureBase(
+    { components, input },
+    { method: request.method, url: new URL(o?.url ?? request.url), headers },
+  )
+  const sig = new Uint8Array(
+    await crypto.subtle.sign(
+      { name: 'Ed25519' },
+      operator.privateKey,
+      new TextEncoder().encode(base),
+    ),
+  )
   const label = o?.label ?? 'sig1'
   headers.set('signature-input', `${label}=${serializeInnerList(input)}`)
   headers.set('signature', `${label}=:${encodeBase64(sig)}:`)
   return new Request(request, { headers })
 }
-

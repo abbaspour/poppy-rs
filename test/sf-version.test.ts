@@ -4,7 +4,8 @@ import { parseDictionary, parseList, serializeInnerList, serializeMember } from 
 
 describe('structured fields (RFC 9651)', () => {
   it('round-trips a Signature-Input dictionary', () => {
-    const v = 'sig1=("@authority" "signature-agent";key="agent1");created=1735689600;expires=1735693200;keyid="abc";tag="web-bot-auth"'
+    const v =
+      'sig1=("@authority" "signature-agent";key="agent1");created=1735689600;expires=1735693200;keyid="abc";tag="web-bot-auth"'
     const m = parseDictionary(v).get('sig1')!
     expect(m.kind).toBe('inner')
     expect(`sig1=${serializeMember(m)}`).toBe(v)
@@ -16,7 +17,9 @@ describe('structured fields (RFC 9651)', () => {
     expect(a?.kind === 'item' && a.params.get('x')).toEqual({ type: 'boolean', value: true })
     expect(b).toMatchObject({ value: { type: 'boolean', value: false } })
     expect(c).toMatchObject({ value: { type: 'decimal', value: 1.5 } })
-    expect(d?.kind === 'item' && new TextDecoder().decode(d.value.value as Uint8Array)).toBe('hello')
+    expect(d?.kind === 'item' && new TextDecoder().decode(d.value.value as Uint8Array)).toBe(
+      'hello',
+    )
   })
 
   it('refuses malformed values', () => {
@@ -34,7 +37,8 @@ describe('structured fields (RFC 9651)', () => {
 describe('Poppy-Version (§3.4)', () => {
   it('parses major.minor only', () => {
     expect(parsePoppyVersion(' 1.0 ')).toEqual({ major: 1, minor: 0, raw: '1.0' })
-    for (const v of ['1', '1.0.0', 'v1.0', '01.0', '', null]) expect(parsePoppyVersion(v)).toBeUndefined()
+    for (const v of ['1', '1.0.0', 'v1.0', '01.0', '', null])
+      expect(parsePoppyVersion(v)).toBeUndefined()
   })
   it('treats same-major versions as compatible from 1.0, and needs the same minor before', () => {
     const v = (s: string) => parsePoppyVersion(s)!
